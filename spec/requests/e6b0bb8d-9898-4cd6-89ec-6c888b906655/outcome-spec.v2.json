@@ -1,0 +1,102 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "e6b0bb8d-9898-4cd6-89ec-6c888b906655",
+    "title": "Recipe wanted: pull both main checkouts for me",
+    "initialDescription": "pull both main checkouts for me",
+    "currentProcess": "",
+    "url": "http://127.0.0.1:3002/requests/e6b0bb8d-9898-4cd6-89ec-6c888b906655"
+  },
+  "specification": {
+    "version": 2,
+    "problemStatement": "I keep main checkouts of the repos I work from, and I bring them up to date by hand: cd into each, git fetch, check it is on its main branch and that nothing of mine is in the way, then git pull. When one has local changes or has drifted from origin, I only find out when the pull complains.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/main-checkouts, that for a configured list of main checkouts reports how far each is behind origin's default branch and whether it can be fast-forwarded safely, and fast-forwards them only when asked. A recipe answers \"pull both main checkouts for me\" without calling a model.",
+    "scope": {
+      "in": [
+        "A list of main checkout paths set when the extension is configured",
+        "The default branch is the one origin itself names, such as main or master",
+        "For each: current branch, uncommitted changes, commits behind and ahead of origin's default branch after a fetch, and whether a fast-forward is possible",
+        "A fast-forward is possible when the checkout is on the default branch, has no commits of its own, and none of its changed, untracked or ignored files would be overwritten by the incoming commits; other uncommitted files are reported and stay as they are",
+        "Fast-forwarding each safe checkout to origin's default branch when a run is given apply=true",
+        "The answer: each checkout with its state and what a pull would do"
+      ],
+      "out": [
+        "Merges, rebases, resets, stashing or discarding local changes",
+        "Pulling a checkout that is not on the default branch, has diverged, has commits of its own, or has files the incoming commits would overwrite: these are reported and left alone",
+        "Deployed checkouts that need relocating or validation after an update (request #142)",
+        "Pushing anything"
+      ]
+    },
+    "constraints": [
+      "A pull happens only when a run is given apply=true, and only as git merge --ff-only",
+      "A pull never overwrites a changed, untracked or ignored file, and never stashes one",
+      "The recipe never pulls: it fetches and reports what a pull would do",
+      "Answered without calling any model",
+      "Git access uses the existing login; no credential is ever recorded"
+    ],
+    "assumptions": [
+      "\"Both main checkouts\" means the checkouts in the configured list, which has two entries today, for example ~/dev/puddleworks-desk and ~/dev/builder-workbench"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"pull both main checkouts for me\", it answers each configured checkout with its branch, cleanliness, commits behind and ahead of origin's default branch, and whether a fast-forward is possible, and changes no working tree"
+      },
+      {
+        "id": "AC2",
+        "text": "Asked \"are both main checkouts up to date\", it gives the same report"
+      },
+      {
+        "id": "AC3",
+        "text": "A run with apply=true fast-forwards only the checkouts that are on the default branch, not ahead, and have no file the incoming commits would overwrite, leaves every uncommitted file as it was, and reports the new head SHA for each"
+      },
+      {
+        "id": "AC4",
+        "text": "A checkout on another branch, ahead or diverged, or with a changed, untracked or ignored file the incoming commits would overwrite is never changed, and the answer says why and names the files"
+      },
+      {
+        "id": "AC5",
+        "text": "When every checkout is already at origin's default branch, with or without uncommitted files, the answer is \"Both main checkouts are up to date.\"; with a list of another length it says so for that number instead of both"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "pull both main checkouts for me",
+          "answer": "Each configured main checkout with its branch, whether it is clean, how many commits it is behind origin's default branch and whether it can be fast-forwarded; the pull itself runs only with apply=true."
+        },
+        {
+          "phrase": "are both main checkouts up to date",
+          "answer": "The same report for each configured main checkout."
+        }
+      ],
+      "pieces": [],
+      "whenEmpty": "Both main checkouts are up to date.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "write",
+      "changes": [
+        "Fast-forwards configured main checkouts to origin's default branch when a run is given apply=true"
+      ]
+    },
+    "changeSummary": "The desk is on master, not main, and both checkouts nearly always hold uncommitted files, so as agreed neither would ever be pulled. The default branch is now the one origin names, and only a file the incoming commits would overwrite blocks a pull."
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "owner",
+      "email": ""
+    },
+    "agreedAt": "2026-12-22T16:14:00.222Z",
+    "specHash": "4442da57d982a892191140d9e0636651e5666bbfae0de62708cf185e49a5b2bc"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "owner",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-22T16:14:00.222Z"
+}

@@ -1,0 +1,30 @@
+id: b1f68590-a15d-4537-a79b-9cd240577985
+name: "@puddleworks/main-checkouts-recipe"
+description: "Answer the phrases agreed for main-checkouts."
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"main-checkouts","extension":"@puddleworks/main-checkouts","pattern":"^(?:pull both main checkouts for me|are both main checkouts up to date)(?: ?[?.!]+)?$","dataName":"result","inputs":{},"each":{"path":"items","line":"{TODO_field_of_each_item}"},"template":"One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is \"Both main checkouts are up to date.\", or the same for the number in the list when it is not two.\n{lines}","empty":"Both main checkouts are up to date.","source":{"url":"http://127.0.0.1:3002/requests/e6b0bb8d-9898-4cd6-89ec-6c888b906655","version":2}}'
+
+inputs:
+  type: object
+  properties: {}
+  required: []
+
+jobs:
+  - name: main
+    description: "Run main-checkouts once for a phrase agreed for it."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is \"Both main checkouts are up to date.\", or the same for the number in the list when it is not two."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: main-checkouts-model
+          methodName: run
+          inputs: {}

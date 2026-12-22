@@ -1,0 +1,18 @@
+manifestVersion: 1
+name: "@puddleworks/main-checkouts"
+version: "2026.12.22.1"
+description: "For a set list of local main checkouts, fetch each and report how far it is behind the default branch of its origin and whether it can be fast-forwarded without touching any uncommitted file, and fast-forward the safe ones only when a run is given apply=true, without calling a model."
+repository: "https://github.com/puddle-works/main-checkouts"
+license: MIT
+visibility: private
+labels:
+  - puddlerouter-recipe
+additionalFiles:
+  - README.md
+  - LICENSE
+  - main-checkouts.app-definition.json
+models:
+  - main_checkouts.ts
+workflows:
+  - workflow-main-checkouts.yaml
+  - workflow-main-checkouts-recipe.yaml

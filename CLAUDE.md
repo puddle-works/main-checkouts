@@ -77,3 +77,97 @@ It holds one puddle: one extension with one bounded purpose.
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
 [ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+
+<!-- BEGIN puddleworks-factory app section -->
+# main-checkouts
+
+Recipe wanted: pull both main checkouts for me. Built by puddleworks-factory from the app spec `main-checkouts`;
+the specification below was agreed before it was handed over.
+
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/e6b0bb8d-9898-4cd6-89ec-6c888b906655), version 2, hash `4442da57d982a892191140d9e0636651e5666bbfae0de62708cf185e49a5b2bc`.
+
+## Bounded purpose
+
+For a set list of local main checkouts, fetch each and report how far it is behind the default branch of its origin and whether it can be fast-forwarded without touching any uncommitted file, and fast-forward the safe ones only when a run is given apply=true, without calling a model.
+
+## Inputs (the run form)
+
+- `apply` (boolean, `false`) — Fast-forward the checkouts that are safe to pull. False only fetches and reports what a pull would do.
+
+## Settings (set once per model instance)
+
+- `checkouts` — The main checkouts to look after: full paths, or paths starting with ~/, separated by commas or new lines.
+
+## Output
+
+One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is "Both main checkouts are up to date.", or the same for the number in the list when it is not two.
+
+## Out of scope
+
+- Merges, rebases, resets, stashing or discarding local changes
+- Pulling a checkout that is not on the default branch, has diverged, has commits of its own, or has files the incoming commits would overwrite: these are reported and left alone
+- Deployed checkouts that need relocating or validation after an update (request #142)
+- Pushing anything
+
+Anything on this list, or anything beyond the purpose above, needs a new
+spec. Do not add it here, and do not add permissions or secrets the
+settings above do not name.
+
+## Finishing the draft
+
+1. Replace the `run` stub in `extensions/models/main_checkouts.ts` with the
+   real behaviour. Keep the argument names: the workflow and the run form
+   depend on them.
+2. Give `ResultSchema.items` the shape of the output above, and add tests for
+   the behaviour to `extensions/models/main_checkouts_test.ts`. Leave the
+   generated tests as they are: they stub `run`, so they keep passing. Tests
+   of the behaviour call `run` directly with working settings.
+3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
+   same flags to the "Test it" command in `README.md` and to the test commands
+   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
+   `test` target.
+4. `deno check` and `deno test` must pass before review.
+
+A web UI is Preact rendered on the server, written with `h()` in `.ts`,
+because the swamp registry rejects `.tsx`. The Factory's viewer works this
+way.
+
+## Recipe
+
+These phrases were agreed for this app:
+
+- "pull both main checkouts for me": Each configured main checkout with its branch, whether it is clean, how many commits it is behind origin's default branch and whether it can be fast-forwarded; the pull itself runs only with apply=true.
+- "are both main checkouts up to date": The same report for each configured main checkout.
+
+`workflows/workflow-main-checkouts-recipe.yaml` sends them to `run`. To finish it:
+
+1. In its `puddlerouterRecipe` tag, set `each.line` to one line of the answer,
+   using fields of each item in `items`, like `{title}`, and make
+   `template` read as the answer should.
+2. You may widen `pattern`, but must not drop an example phrase.
+3. Readiness checks each phrase, and the build result reports how each went.
+
+A recipe calls one method, and has 10 s to answer before the router gives up on it.
+
+- If the entry point ends up with several steps, keep one method that does them
+  all by calling the code directly, and point the recipe at it. Never start
+  `swamp` on the same instance from a method: it waits on its own lock until it
+  fails.
+- If that takes too long, or a step belongs to another extension, add a method
+  that answers from the latest stored result (`context.readResource`), starts
+  nothing new, and says so when nothing has run yet. In the recipe workflow, set
+  `methodName`, and `dataName`, `each` and `template` to fit it.
+- If it needs free text, no recipe can call it: delete the file, take it out of
+  the manifest's `workflows:` and remove the manifest's `puddlerouter-recipe` label.
+  Readiness says so, and no example is reported.
+
+If the recipe's method changes nothing at all, add `effects-read` to the
+manifest's labels: the recipe then answers without asking first, and readiness
+runs it to time it. Otherwise readiness doesn't run it, so time it yourself on
+something safe.
+
+Whoever installs it needs the model instance `main-checkouts-model` with its settings set.
+A collective other than `@puddleworks` also needs an `allow:` entry in their
+`puddlerouter.yaml`.
+
+<!-- END puddleworks-factory app section -->

@@ -1,0 +1,56 @@
+{
+  "apiVersion": "puddleworks.dev/app-spec/v1",
+  "kind": "AppSpec",
+  "name": "main-checkouts",
+  "title": "Recipe wanted: pull both main checkouts for me",
+  "specification": {
+    "purpose": "For a set list of local main checkouts, fetch each and report how far it is behind the default branch of its origin and whether it can be fast-forwarded without touching any uncommitted file, and fast-forward the safe ones only when a run is given apply=true, without calling a model.",
+    "inputs": [
+      {
+        "name": "apply",
+        "type": "boolean",
+        "description": "Fast-forward the checkouts that are safe to pull. False only fetches and reports what a pull would do.",
+        "required": false,
+        "default": false
+      }
+    ],
+    "output": "One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is \"Both main checkouts are up to date.\", or the same for the number in the list when it is not two.",
+    "outOfScope": [
+      "Merges, rebases, resets, stashing or discarding local changes",
+      "Pulling a checkout that is not on the default branch, has diverged, has commits of its own, or has files the incoming commits would overwrite: these are reported and left alone",
+      "Deployed checkouts that need relocating or validation after an update (request #142)",
+      "Pushing anything"
+    ],
+    "settings": [
+      {
+        "name": "checkouts",
+        "description": "The main checkouts to look after: full paths, or paths starting with ~/, separated by commas or new lines.",
+        "sensitive": false
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "pull both main checkouts for me",
+          "answer": "Each configured main checkout with its branch, whether it is clean, how many commits it is behind origin's default branch and whether it can be fast-forwarded; the pull itself runs only with apply=true."
+        },
+        {
+          "phrase": "are both main checkouts up to date",
+          "answer": "The same report for each configured main checkout."
+        }
+      ],
+      "pieces": [],
+      "whenEmpty": "Both main checkouts are up to date."
+    },
+    "recordedBy": "owner",
+    "recordedAt": "2026-12-22T16:14:00.222Z"
+  },
+  "delivery": {
+    "method": "packaged_script"
+  },
+  "source": {
+    "url": "http://127.0.0.1:3002/requests/e6b0bb8d-9898-4cd6-89ec-6c888b906655",
+    "version": 2,
+    "specHash": "4442da57d982a892191140d9e0636651e5666bbfae0de62708cf185e49a5b2bc"
+  }
+}

@@ -1,0 +1,35 @@
+id: e3fd2836-85a8-40cd-9c9b-a5a97f2528b2
+name: "@puddleworks/main-checkouts"
+description: "For a set list of local main checkouts, fetch each and report how far it is behind the default branch of its origin and whether it can be fast-forwarded without touching any uncommitted file, and fast-forward the safe ones only when a run is given apply=true, without calling a model."
+version: 1
+tags:
+  puddle: "true"
+  maxReruns: "5"
+  maxWallClock: "30m"
+
+inputs:
+  type: object
+  properties:
+    apply:
+      type: boolean
+      description: "Fast-forward the checkouts that are safe to pull. False only fetches and reports what a pull would do."
+      default: false
+  required: []
+
+jobs:
+  - name: main
+    description: "Run main-checkouts once with the user's inputs."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is \"Both main checkouts are up to date.\", or the same for the number in the list when it is not two."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: main-checkouts-model
+          methodName: run
+          inputs:
+            apply: ${{ inputs.apply }}
