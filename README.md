@@ -58,7 +58,7 @@ Spec: [where it was agreed](http://127.0.0.1:3002/requests/e6b0bb8d-9898-4cd6-89
 
 ### Set it up
 
-You need `git` 2.39 or later, and to be signed in to each origin in a way that asks nothing.
+You need `git` 2.47 or later, and to be signed in to each origin in a way that asks nothing.
 
 ```bash
 swamp extension pull @puddleworks/main-checkouts
