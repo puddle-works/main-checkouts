@@ -62,7 +62,7 @@ function foldersOf(path: string): string[] {
  * How the checkout's disk tells names apart. Where it takes a.txt and A.txt
  * for one file, both get one key, and so do two ways to write one letter.
  */
-async function keyFor(root: string): Promise<(path: string) => string> {
+export async function keyFor(root: string): Promise<(path: string) => string> {
   const [git, upper] = [await at(`${root}/.git`), await at(`${root}/.GIT`)];
   const one = git !== null && upper !== null && git.ino === upper.ino &&
     git.dev === upper.dev;
@@ -161,6 +161,23 @@ export async function readInTheWay(
     // As the disk spells it, which git's own list goes by.
     const real = (await Deno.realPath(`${root}/${path}`))
       .slice((await Deno.realPath(root)).length + 1);
+    const within = (name: string) =>
+      key(name) === key(path) || inside(name, new Set([key(path)]));
+    // What is tracked in it and stays, when origin has this name beside the
+    // folder's in another letter case. git would delete the folder.
+    const tracked = await git(
+      "ls-files",
+      "--stage",
+      "-z",
+      "--",
+      `:(literal,icase)${real}`,
+    );
+    if (!worked(tracked)) return { problem: reasonOf(tracked) };
+    for (const line of tracked.stdout.split("\0")) {
+      const name = line.slice(line.indexOf("\t") + 1);
+      if (!name || !within(name) || removed.has(key(name))) continue;
+      add(name, line.startsWith("160000 ") ? "submodule" : "tracked");
+    }
     const others = await git(
       "ls-files",
       "--others",
@@ -172,12 +189,7 @@ export async function readInTheWay(
     for (const other of others.stdout.split("\0")) {
       const name = other.replace(/\/$/, "");
       // On another disk, a folder that differs in letter case is another one.
-      if (
-        !name || !inside(name, new Set([key(path)])) && key(name) !== key(path)
-      ) {
-        continue;
-      }
-      addAt(name);
+      if (name && within(name)) addAt(name);
     }
   }
   return [...found].map(([path, kind]) => ({ path, kind }));

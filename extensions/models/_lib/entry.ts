@@ -8,7 +8,14 @@ import { z } from "npm:zod@4";
 /** A file that keeps a checkout from being pulled. */
 export const InTheWaySchema = z.object({
   path: z.string().describe("Its path in the checkout"),
-  kind: z.enum(["changed", "deleted", "untracked", "ignored", "submodule"]),
+  kind: z.enum([
+    "changed",
+    "deleted",
+    "untracked",
+    "ignored",
+    "submodule",
+    "tracked",
+  ]).describe("tracked: as committed, or git was told not to look at it"),
 });
 /** A file that keeps a checkout from being pulled. */
 export type InTheWay = z.infer<typeof InTheWaySchema>;

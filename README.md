@@ -94,7 +94,7 @@ swamp data query 'behavior("main-checkouts-model") && name == "result"' --select
 - A file marked assume-unchanged or skip-worktree isn't seen in the report. The pull then stops with git's reason.
 - A change another program makes in the moment between the last look and the pull is left to git's own checks.
 - In a shallow clone the counts may be wrong, and a pull may be refused.
-- On a disk that ignores letter case, as on a Mac, git doesn't see É and é as one name. When incoming commits change only that, a checkout can be reported as safe and git then refuses the pull. Nothing is changed.
+- On a disk that ignores letter case, as on a Mac, git doesn't see É and é as one name. When a file or folder comes back under its name in the other case, a checkout can be reported as safe and git then refuses the pull. Nothing is changed.
 - A path with a comma in it can't be listed.
 - A wrong `checkouts` setting fails the run. By phrase, puddlerouter then hands the question to Claude.
 - Results hold file names and paths. They stay in swamp's data, which goes wherever you keep that.

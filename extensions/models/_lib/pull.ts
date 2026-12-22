@@ -13,7 +13,7 @@ import {
   reasonOf,
   worked,
 } from "./exec.ts";
-import type { Incoming } from "./inway.ts";
+import { type Incoming, keyFor } from "./inway.ts";
 import { type Local, readLocal } from "./local.ts";
 import { recorded } from "./origin.ts";
 import { judge, localFacts } from "./read.ts";
@@ -40,10 +40,16 @@ async function changedSince(
   const changed = new Set(
     [...was.keys(), ...is.keys()].filter((p) => was.get(p) !== is.get(p)),
   );
-  // None of the added files was there just before, and git status doesn't list
-  // the ones that git ignores.
+  const key = await keyFor(root);
+  const removed = new Set(
+    incoming.filter((i) => i.to === "nothing").map((i) => key(i.path)),
+  );
+  // None of the added files was there just before, apart from one that only
+  // gets another letter case. git status doesn't list the ones git ignores.
   for (const { path, from } of incoming) {
-    if (from !== "nothing" || changed.has(path)) continue;
+    if (
+      from !== "nothing" || changed.has(path) || removed.has(key(path))
+    ) continue;
     const there = await at(`${root}/${path}`);
     if (there !== null && !there.isDirectory) changed.add(path);
   }

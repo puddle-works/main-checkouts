@@ -408,6 +408,41 @@ Deno.test({
   },
 });
 
+Deno.test({
+  name:
+    "AC4: a file that comes beside a folder of its name in another letter case, on a disk that ignores case",
+  ignore: !anyCase,
+  fn: async () => {
+    // Both names stay, so nothing in the folder is in the incoming commits.
+    const addBeside = async (world: World, name: string) => {
+      const { origin, other } = world;
+      const blob = (await git(other, "rev-parse", "HEAD:a.txt")).trim();
+      await git(
+        other,
+        ...["update-index", "--add", "--cacheinfo", `100644,${blob},${name}`],
+      );
+      await git(other, "commit", "-q", "-m", `Add ${name}`);
+      await git(origin, "fetch", "-q", other, "main:main");
+    };
+    for (const [sub, file] of [["build/sub", "BUILD"], ["sub", "SUB"]]) {
+      await inWorld(async (world) => {
+        const { checkout } = world;
+        await withSubmodule(world, sub);
+        await put(checkout, { [`${sub}/mine.ign`]: "mine\n" });
+        await addBeside(world, file);
+        await staysFor(checkout, [`${sub} (submodule)`]);
+      });
+    }
+    await inWorld(async (world) => {
+      const { checkout } = world;
+      await git(checkout, "update-index", "--skip-worktree", "docs/one.txt");
+      await put(checkout, { "docs/one.txt": "mine\n" });
+      await addBeside(world, "DOCS");
+      await staysFor(checkout, ["docs/one.txt (tracked)"]);
+    });
+  },
+});
+
 Deno.test("AC4: files left in conflict with no merge under way", async () => {
   await inWorld(async (world) => {
     const { checkout } = world;
@@ -628,6 +663,18 @@ Deno.test("a pull that git refuses changed nothing, says so, and doesn't stop th
     const [entry] = await pull(third.checkout);
     assertEquals([entry.state, entry.leftChanged], ["failed", []]);
     assertEquals(await Deno.readTextFile(`${third.checkout}/a.txt`), "mine\n");
+  });
+});
+
+Deno.test("a failed pull of a rename that only changes letter case changed nothing", async () => {
+  await inWorld(async (world) => {
+    const { checkout, other } = world;
+    await git(other, "mv", "a.txt", "A.txt");
+    await upstream(world, {}, "Rename");
+    await put(checkout, { ".git/index.lock": "" });
+    const [entry] = await pull(checkout);
+    assertEquals([entry.state, entry.leftChanged], ["failed", []]);
+    assert(entry.reason?.startsWith("The pull failed and changed nothing: "));
   });
 });
 
