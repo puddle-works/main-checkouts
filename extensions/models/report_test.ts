@@ -181,7 +181,7 @@ Deno.test("AC5: every one up to date, for two, one and three, whatever is uncomm
 /** Something that keeps a checkout from being pulled, and what the answer says of it. */
 const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
   [
-    "another branch, level with origin's",
+    "AC4: another branch, level with origin's: said why, and not changed with apply",
     async ({ checkout }) => {
       await git(checkout, "fetch", "-q");
       await git(checkout, "checkout", "-q", "-b", "fix", "origin/main");
@@ -189,12 +189,12 @@ const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
     "On fix, level with origin/main. Can't be fast-forwarded: it isn't on main.",
   ],
   [
-    "no branch",
+    "AC4: no branch: said why, and not changed with apply",
     ({ checkout }) => git(checkout, "checkout", "-q", "--detach"),
     "On no branch, 1 behind origin/main. Can't be fast-forwarded: no branch is checked out.",
   ],
   [
-    "diverged",
+    "AC4: diverged: said why, and not changed with apply",
     async ({ checkout }) => {
       await put(checkout, { "c.txt": "c\n" });
       await commit(checkout, "Mine");
@@ -202,7 +202,7 @@ const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
     "On main, 1 ahead of and 1 behind origin/main. Can't be fast-forwarded: it has diverged.",
   ],
   [
-    "ahead",
+    "AC4: ahead: said why, and not changed with apply",
     async ({ checkout }) => {
       await git(checkout, "pull", "-q", "--ff-only");
       await put(checkout, { "c.txt": "c\n" });
@@ -211,7 +211,7 @@ const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
     "On main, 1 ahead of origin/main. Can't be fast-forwarded: it has 1 commit of its own.",
   ],
   [
-    "a merge",
+    "AC4: a merge: said why, and not changed with apply",
     async ({ checkout }) => {
       await git(checkout, "checkout", "-q", "-b", "side");
       await put(checkout, { "c.txt": "c\n" });
@@ -222,7 +222,7 @@ const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
     "On main, 1 behind origin/main. Can't be fast-forwarded: a merge is under way.",
   ],
   [
-    "a rebase, which has no branch checked out",
+    "AC4: a rebase, which has no branch checked out: said why, and not changed with apply",
     async ({ checkout }) => {
       await put(checkout, { "a.txt": "mine\n" });
       await commit(checkout, "Mine");
@@ -234,12 +234,12 @@ const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
     "On no branch, 1 ahead of and 1 behind origin/main. Can't be fast-forwarded: a rebase is under way.",
   ],
   [
-    "an am, during which git itself would fast-forward",
+    "AC4: an am, during which git itself would fast-forward: said why, and not changed with apply",
     ({ checkout }) => put(checkout, { ".git/rebase-apply/applying": "" }),
     "On main, 1 behind origin/main. Can't be fast-forwarded: a rebase or am is under way.",
   ],
   [
-    "a cherry-pick",
+    "AC4: a cherry-pick: said why, and not changed with apply",
     async ({ checkout }) =>
       await put(checkout, {
         ".git/CHERRY_PICK_HEAD": await git(checkout, "rev-parse", "HEAD"),
@@ -247,7 +247,7 @@ const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
     "On main, 1 behind origin/main. Can't be fast-forwarded: a cherry-pick is under way.",
   ],
   [
-    "a revert",
+    "AC4: a revert: said why, and not changed with apply",
     async ({ checkout }) =>
       await put(checkout, {
         ".git/REVERT_HEAD": await git(checkout, "rev-parse", "HEAD"),
@@ -256,7 +256,7 @@ const REFUSED: Array<[string, (world: World) => Promise<unknown>, string]> = [
   ],
 ];
 for (const [name, prepare, line] of REFUSED) {
-  Deno.test(`AC4: ${name}: said why, and not changed with apply`, async () => {
+  Deno.test(name, async () => {
     await inWorld(async (world) => {
       await upstream(world, { "n.txt": "n\n" });
       await prepare(world);

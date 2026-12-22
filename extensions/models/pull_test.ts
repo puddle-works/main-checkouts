@@ -123,13 +123,13 @@ const IN_THE_WAY: Array<{
   first?: Record<string, string>;
 }> = [
   {
-    name: "a changed file",
+    name: "AC4: in the way: a changed file",
     theirs: { "a.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "a.txt": "mine\n" }),
     says: ["a.txt (changed)"],
   },
   {
-    name: "a staged file",
+    name: "AC4: in the way: a staged file",
     theirs: { "a.txt": "theirs\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "a.txt": "mine\n" });
@@ -138,45 +138,45 @@ const IN_THE_WAY: Array<{
     says: ["a.txt (changed)"],
   },
   {
-    name: "a deleted file, which git would bring back",
+    name: "AC4: in the way: a deleted file, which git would bring back",
     theirs: { "a.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "a.txt": null }),
     says: ["a.txt (deleted)"],
     loses: true,
   },
   {
-    name: "an untracked file",
+    name: "AC4: in the way: an untracked file",
     theirs: { "n.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n.txt": "mine\n" }),
     says: ["n.txt (untracked)"],
   },
   {
-    name: "an ignored file",
+    name: "AC4: in the way: an ignored file",
     theirs: { "n.ign": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n.ign": "mine\n" }),
     says: ["n.ign (ignored)"],
   },
   {
-    name: "an untracked file where a folder must come",
+    name: "AC4: in the way: an untracked file where a folder must come",
     theirs: { "n/x.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n": "mine\n" }),
     says: ["n (untracked)"],
   },
   {
-    name: "an ignored file where a folder must come",
+    name: "AC4: in the way: an ignored file where a folder must come",
     theirs: { "n.ign/x.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n.ign": "mine\n" }),
     says: ["n.ign (ignored)"],
   },
   {
-    name: "an untracked link where a folder must come",
+    name: "AC4: in the way: an untracked link where a folder must come",
     theirs: { "n/x.txt": "theirs\n" },
     mine: ({ checkout }) => Deno.symlink("docs", `${checkout}/n`),
     says: ["n (untracked)"],
   },
   {
     name:
-      "a staged, an untracked and an ignored file in a folder that becomes a file",
+      "AC4: in the way: a staged, an untracked and an ignored file in a folder that becomes a file",
     theirs: { "docs": "a file\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "docs/s.txt": "s\n" });
@@ -191,7 +191,7 @@ const IN_THE_WAY: Array<{
   },
   {
     name:
-      "only a staged file in a folder that becomes a file, which git would drop",
+      "AC4: in the way: only a staged file in a folder that becomes a file, which git would drop",
     theirs: { "docs": "a file\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "docs/s.txt": "s\n" });
@@ -202,7 +202,7 @@ const IN_THE_WAY: Array<{
   },
   {
     name:
-      "a file staged and then deleted where a folder must come, which git would drop",
+      "AC4: in the way: a file staged and then deleted where a folder must come, which git would drop",
     theirs: { "n/x.txt": "theirs\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "n": "mine\n" });
@@ -214,7 +214,7 @@ const IN_THE_WAY: Array<{
   },
 ];
 for (const { name, theirs, mine, says, loses } of IN_THE_WAY) {
-  Deno.test(`AC4: in the way: ${name}`, async () => {
+  Deno.test(name, async () => {
     await inWorld(async (world) => {
       // Here a file comes instead of the folder.
       if ("docs" in theirs) await put(world.other, { "docs": null });
