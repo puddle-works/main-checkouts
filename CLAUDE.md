@@ -81,7 +81,7 @@ It holds one puddle: one extension with one bounded purpose.
 <!-- BEGIN puddleworks-factory app section -->
 # main-checkouts
 
-Recipe wanted: pull both main checkouts for me. Built by puddleworks-factory from the app spec `main-checkouts`;
+Reports on, and pulls, a set list of main checkouts. Built by puddleworks-factory from the app spec `main-checkouts`;
 the specification below was agreed before it was handed over.
 
 Spec: [where it was agreed](http://127.0.0.1:3002/requests/e6b0bb8d-9898-4cd6-89ec-6c888b906655), version 2, hash `4442da57d982a892191140d9e0636651e5666bbfae0de62708cf185e49a5b2bc`.
@@ -113,58 +113,39 @@ Anything on this list, or anything beyond the purpose above, needs a new
 spec. Do not add it here, and do not add permissions or secrets the
 settings above do not name.
 
-## Finishing the draft
+## How it is built
 
-1. Replace the `run` stub in `extensions/models/main_checkouts.ts` with the
-   real behaviour. Keep the argument names: the workflow and the run form
-   depend on them.
-2. Give `ResultSchema.items` the shape of the output above, and add tests for
-   the behaviour to `extensions/models/main_checkouts_test.ts`. Leave the
-   generated tests as they are: they stub `run`, so they keep passing. Tests
-   of the behaviour call `run` directly with working settings.
-3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
-   same flags to the "Test it" command in `README.md` and to the test commands
-   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
-   `test` target.
-4. `deno check` and `deno test` must pass before review.
-
-A web UI is Preact rendered on the server, written with `h()` in `.ts`,
-because the swamp registry rejects `.tsx`. The Factory's viewer works this
-way.
+- `extensions/models/main_checkouts.ts`: the setting, the two methods and what
+  they store. `status` can't reach the code that pulls; keep it so, because the
+  recipe answers a phrase with it.
+- `_lib/exec.ts` runs git, the only program started here. Its settings keep
+  hooks, prompts and clean-up out: don't run git any other way.
+- `_lib/checkouts.ts` reads the list and finds each folder. A checkout git can't
+  read is an entry with a reason, not a failed run.
+- `_lib/origin.ts` asks origin for its default branch and fetches only that.
+- `_lib/local.ts` reads status and what is under way; `_lib/inway.ts` finds the
+  files in the way, ignored ones and ones git would lose without a word too.
+- `_lib/read.ts` puts a report together within one time limit. Worktrees of one
+  repository fetch one after the other.
+- `_lib/pull.ts` is the only code that changes a checkout. It looks again first,
+  and compares after a failure instead of trusting git's exit code.
+- `_lib/answer.ts` writes the text, `_lib/entry.ts` has the stored fields.
+- `_lib/testing.ts` makes the throwaway repos the tests use. Never test on a
+  real checkout.
+- The test permissions are the same in `Makefile`, `README.md` and `ci.yml`.
 
 ## Recipe
 
-These phrases were agreed for this app:
+`workflows/workflow-main-checkouts-recipe.yaml`, finished by hand, answers the
+phrases agreed for this app with `status`. The answer is one item's `text`,
+because the engine shows at most 20 items. There is no item when both checkouts
+are up to date: the recipe's own empty answer says that.
 
 - "pull both main checkouts for me": Each configured main checkout with its branch, whether it is clean, how many commits it is behind origin's default branch and whether it can be fast-forwarded; the pull itself runs only with apply=true.
 - "are both main checkouts up to date": The same report for each configured main checkout.
 
-`workflows/workflow-main-checkouts-recipe.yaml` sends them to `run`. To finish it:
-
-1. In its `puddlerouterRecipe` tag, set `each.line` to one line of the answer,
-   using fields of each item in `items`, like `{title}`, and make
-   `template` read as the answer should.
-2. You may widen `pattern`, but must not drop an example phrase.
-3. Readiness checks each phrase, and the build result reports how each went.
-
-A recipe calls one method, and has 10 s to answer before the router gives up on it.
-
-- If the entry point ends up with several steps, keep one method that does them
-  all by calling the code directly, and point the recipe at it. Never start
-  `swamp` on the same instance from a method: it waits on its own lock until it
-  fails.
-- If that takes too long, or a step belongs to another extension, add a method
-  that answers from the latest stored result (`context.readResource`), starts
-  nothing new, and says so when nothing has run yet. In the recipe workflow, set
-  `methodName`, and `dataName`, `each` and `template` to fit it.
-- If it needs free text, no recipe can call it: delete the file, take it out of
-  the manifest's `workflows:` and remove the manifest's `puddlerouter-recipe` label.
-  Readiness says so, and no example is reported.
-
-If the recipe's method changes nothing at all, add `effects-read` to the
-manifest's labels: the recipe then answers without asking first, and readiness
-runs it to time it. Otherwise readiness doesn't run it, so time it yourself on
-something safe.
+A recipe has 10 s to answer before the router gives up on it. Its label is
+`effects-write`, because a report updates the record of origin.
 
 Whoever installs it needs the model instance `main-checkouts-model` with its settings set.
 A collective other than `@puddleworks` also needs an `allow:` entry in their
