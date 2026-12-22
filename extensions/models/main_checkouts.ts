@@ -1,9 +1,11 @@
 /**
- * @puddleworks/main-checkouts — Recipe wanted: pull both main checkouts for me
+ * @puddleworks/main-checkouts: report on and pull the main checkouts in a list
  *
  * For a set list of local main checkouts, fetch each and report how far it is behind the default branch of its origin and whether it can be fast-forwarded without touching any uncommitted file, and fast-forward the safe ones only when a run is given apply=true, without calling a model.
  *
- * Output: One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is "Both main checkouts are up to date.", or the same for the number in the list when it is not two.
+ * Output: one entry per checkout in the order set, with its branch, whether it
+ * is clean, how far it is behind and ahead of origin's default branch, whether
+ * it can be fast-forwarded and why not, and after a pull its new head.
  *
  * Out of scope:
  * - Merges, rebases, resets, stashing or discarding local changes
@@ -52,7 +54,7 @@ export const RunArgsSchema = z.object({
 export type RunArgs = z.infer<typeof RunArgsSchema>;
 
 /**
- * One run's result. One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is "Both main checkouts are up to date.", or the same for the number in the list when it is not two.
+ * One run's result: every checkout's facts, and the answer made of them.
  */
 export const ResultSchema = z.object({
   args: RunArgsSchema,
@@ -149,7 +151,7 @@ export const model = {
   resources: {
     result: {
       description:
-        'One entry per configured checkout, in the order set: its path; its branch, or that no branch is checked out; clean, or the counts of changed and untracked files; the default branch as origin itself names it; the commits behind and ahead of it after a fetch; and whether it can be fast-forwarded. When it cannot, the reason: another branch or none, commits of its own, diverged, a merge or rebase under way, or the files that the incoming commits would overwrite. With apply true, each checkout that can be fast-forwarded is, with git merge --ff-only, and its new head SHA is given; every uncommitted file stays as it was. A checkout that is missing, is not the top of a git checkout, or whose origin cannot be read is reported with the reason, is never changed, and does not stop the others. When every checkout is already at the default branch of its origin the answer is "Both main checkouts are up to date.", or the same for the number in the list when it is not two.',
+        "One result per run: every configured checkout's facts, and the answer in words.",
       schema: ResultSchema,
       lifetime: "infinite" as const,
       garbageCollection: 20,
