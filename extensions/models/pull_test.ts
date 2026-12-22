@@ -251,14 +251,23 @@ for (const { name, theirs, mine, says, loses } of IN_THE_WAY) {
   });
 }
 
-/** Give a world's origin a submodule called sub, and check it out. */
-async function withSubmodule(world: World): Promise<string> {
+/** Give a world's origin a submodule, and check it out. */
+async function withSubmodule(world: World, sub = "sub"): Promise<string> {
   const lib = `${world.home}/lib`;
   await Deno.mkdir(lib);
   await git(lib, "init", "-q", "-b", "main");
   await put(lib, FIRST);
   await commit(lib, "Library");
-  await git(world.other, "submodule", "--quiet", "add", lib, "sub");
+  await git(
+    world.other,
+    "submodule",
+    "--quiet",
+    "add",
+    "--name",
+    "sub",
+    lib,
+    sub,
+  );
   await git(
     world.other,
     ...["config", "-f", ".gitmodules", "submodule.sub.ignore", "all"],
@@ -287,6 +296,158 @@ Deno.test("AC4: a submodule that becomes a file is in the way, as git would dele
   });
 });
 
+/** Whether the disk of the temporary folder takes a.txt and A.txt for one file. */
+async function ignoresCase(): Promise<boolean> {
+  const file = await Deno.makeTempFile({ suffix: ".case" });
+  try {
+    return await Deno.stat(file.replace(/case$/, "CASE")).then(
+      () => true,
+      () => false,
+    );
+  } finally {
+    await Deno.remove(file);
+  }
+}
+const anyCase = await ignoresCase();
+
+/** Say that a checkout isn't pulled for these files, and that they are the same after. */
+async function staysFor(checkout: string, says: string[]) {
+  const files = await filesOf(checkout, worktree);
+  const head = await headOf(checkout);
+  assertEquals((await status({ checkouts: checkout }))[0].state, "blocked");
+  const [entry] = await pull(checkout);
+  assertEquals(entry.state, "blocked");
+  assertEquals(entry.inTheWay.map((f) => `${f.path} (${f.kind})`), says);
+  assertEquals(await headOf(checkout), head);
+  assertEquals(await filesOf(checkout, worktree), files);
+}
+
+Deno.test("AC4: a submodule in a folder that becomes a file is in the way, as git would delete the folder", async () => {
+  await inWorld(async (world) => {
+    const { checkout, other } = world;
+    await withSubmodule(world, "libs/deep/sub");
+    await git(other, "rm", "-q", "-f", "libs/deep/sub");
+    await Deno.remove(`${other}/libs`, { recursive: true }).catch(() => {});
+    await upstream(world, { "libs": "a file\n" });
+    await staysFor(checkout, ["libs/deep/sub (submodule)"]);
+    await put(checkout, {
+      "libs/deep/sub/a.txt": "mine\n",
+      "libs/deep/sub/u.txt": "u\n",
+    });
+    await staysFor(checkout, ["libs/deep/sub (submodule)"]);
+    assertEquals(await byHand(checkout), true);
+    assert((await Deno.lstat(`${checkout}/libs`)).isFile);
+  });
+});
+
+Deno.test("AC4: a repository of its own in a folder that becomes a file is in the way", async () => {
+  await inWorld(async (world) => {
+    const { checkout, other } = world;
+    await put(other, { "docs": null });
+    await upstream(world, { "docs": "a file\n" });
+    await git(checkout, "init", "-q", "docs/own");
+    await put(checkout, { "docs/own/x.txt": "x\n" });
+    await staysFor(checkout, ["docs/own (untracked)"]);
+  });
+});
+
+Deno.test({
+  name:
+    "AC4: a folder that becomes a file in another letter case, on a disk that ignores case",
+  ignore: !anyCase,
+  fn: async () => {
+    const files: Array<[string, boolean, string]> = [
+      ["docs/s.txt", true, "docs/s.txt (changed)"],
+      ["docs/u.txt", false, "docs/u.txt (untracked)"],
+      ["docs/i.ign", false, "docs/i.ign (ignored)"],
+    ];
+    for (const [name, staged, says] of files) {
+      await inWorld(async (world) => {
+        const { checkout, other } = world;
+        await put(other, { "docs": null });
+        await upstream(world, { "Docs": "a file\n" });
+        await put(checkout, { [name]: "mine\n" });
+        if (staged) await git(checkout, "add", name);
+        await staysFor(checkout, [says]);
+      });
+    }
+    // A letter outside ASCII, and one written in two ways.
+    for (const [mine, theirs] of [["é", "É"], ["\u00e9", "e\u0301"]]) {
+      await inWorld(async (world) => {
+        const { checkout, other } = world;
+        await put(other, { [`${mine}`]: null });
+        await git(other, "config", "core.precomposeunicode", "false");
+        await upstream(world, { [theirs]: "a file\n" });
+        await put(checkout, { [`${mine}/s.txt`]: "mine\n" });
+        await git(checkout, "add", `${mine}/s.txt`);
+        await staysFor(checkout, [`${mine}/s.txt (changed)`]);
+      }, { ...FIRST, [`${mine}/one.txt`]: "one\n" });
+    }
+    // Nothing of one's own in it: pulled.
+    await inWorld(async (world) => {
+      await put(world.other, { "docs": null });
+      await upstream(world, { "Docs": "a file\n" });
+      assertEquals((await pull(world.checkout))[0].state, "pulled");
+    });
+  },
+});
+
+Deno.test({
+  name:
+    "AC4: a submodule that becomes a file in another letter case, on a disk that ignores case",
+  ignore: !anyCase,
+  fn: async () => {
+    await inWorld(async (world) => {
+      const { checkout, other } = world;
+      await withSubmodule(world);
+      await git(other, "rm", "-q", "-f", "sub");
+      await upstream(world, { "Sub": "a file\n" });
+      await put(checkout, { "sub/a.txt": "mine\n" });
+      await staysFor(checkout, ["sub (submodule)"]);
+    });
+  },
+});
+
+Deno.test("AC4: files left in conflict with no merge under way", async () => {
+  await inWorld(async (world) => {
+    const { checkout } = world;
+    await put(checkout, { "b.txt": "stashed\n" });
+    await git(checkout, "stash", "-q");
+    await upstream(world, { "b.txt": "theirs\n" });
+    await git(checkout, "pull", "-q", "--ff-only");
+    await git(checkout, "stash", "pop", "-q").catch(() => {});
+    await upstream(world, { "a.txt": "theirs\n" });
+    const entries = await pull(checkout);
+    assertEquals(entries[0].state, "blocked");
+    assertEquals(
+      answerOf(entries).split("\n")[1],
+      "On main, 1 behind origin/main. Can't be fast-forwarded: it has unresolved conflicts.",
+    );
+    assertEquals(await byHand(checkout), false);
+  });
+});
+
+Deno.test("a pull that throws is said to have failed, and the others are still pulled and stored", async () => {
+  await inHome(async (home) => {
+    const worlds = [];
+    for (const name of ["widgets", "gadgets", "gizmos"]) {
+      const world = await makeWorld(home, name);
+      await upstream(world, { "a.txt": "theirs\n" });
+      worlds.push(world.checkout);
+    }
+    let merges = 0;
+    const { exec } = watched((command) => {
+      if (command[0] === "merge" && ++merges === 2) throw new Error("no luck");
+    });
+    const entries = await pull(worlds.join(","), exec);
+    assertEquals(entries.map((e) => e.state), ["pulled", "failed", "pulled"]);
+    assertEquals(
+      answerOf(entries).split("\n\n")[1].split("\n")[1],
+      "On main, 1 behind origin/main. The pull broke off, so look at this checkout yourself: Error: no luck.",
+    );
+  });
+});
+
 Deno.test("a submodule that is moved or removed isn't in the way, and its files stay", async () => {
   await inWorld(async (world) => {
     const lib = await withSubmodule(world);
@@ -297,6 +458,7 @@ Deno.test("a submodule that is moved or removed isn't in the way, and its files 
       const sha = await commit(lib, `Library ${text}`);
       await git(`${other}/sub`, "fetch", "-q");
       await git(`${other}/sub`, "checkout", "-q", sha);
+      await git(other, "add", "-f", "sub");
       await upstream(world, {}, "Move the submodule");
       assertEquals((await pull(checkout))[0].state, "pulled");
     }
@@ -318,7 +480,8 @@ Deno.test("AC4: a submodule with another commit staged is in the way when it is 
       await git(`${root}/sub`, "fetch", "-q");
       await git(`${root}/sub`, "checkout", "-q", sha);
     }
-    await git(checkout, "add", "-f", "sub");
+    // git add -A leaves out a submodule with ignore = all since git 2.54.
+    for (const root of [other, checkout]) await git(root, "add", "-f", "sub");
     await upstream(world, {}, "Move the submodule");
     const [entry] = await pull(checkout);
     assertEquals(entry.state, "blocked");
@@ -509,6 +672,16 @@ Deno.test("a pull that fails half-way says so, and names what it left, ignored f
     await git(checkout, "config", "filter.bad.required", "true");
     await put(checkout, { ".git/info/attributes": "z.txt filter=bad\n" });
     await upstream(world, { "k.ign": "theirs\n", "z.txt": "z\n" });
+    assertEquals((await pull(checkout))[0].leftChanged, ["k.ign"]);
+  });
+  // The same, and it is a link.
+  await inWorld(async (world) => {
+    const { checkout } = world;
+    await git(checkout, "config", "filter.bad.smudge", "false");
+    await git(checkout, "config", "filter.bad.required", "true");
+    await put(checkout, { ".git/info/attributes": "z.txt filter=bad\n" });
+    await Deno.symlink("docs", `${world.other}/k.ign`);
+    await upstream(world, { "z.txt": "z\n" });
     assertEquals((await pull(checkout))[0].leftChanged, ["k.ign"]);
   });
 });

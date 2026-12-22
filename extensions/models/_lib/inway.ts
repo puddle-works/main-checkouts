@@ -58,9 +58,18 @@ function foldersOf(path: string): string[] {
   return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join("/"));
 }
 
-/** Whether two looks at the disk found the same file, whatever it was called. */
-const same = (a: Deno.FileInfo, b: Deno.FileInfo | null) =>
-  b !== null && a.ino !== null && a.ino === b.ino && a.dev === b.dev;
+/**
+ * How the checkout's disk tells names apart. Where it takes a.txt and A.txt
+ * for one file, both get one key, and so do two ways to write one letter.
+ */
+async function keyFor(root: string): Promise<(path: string) => string> {
+  const [git, upper] = [await at(`${root}/.git`), await at(`${root}/.GIT`)];
+  const one = git !== null && upper !== null && git.ino === upper.ino &&
+    git.dev === upper.dev;
+  return one
+    ? (path) => path.normalize("NFD").toUpperCase().normalize("NFD")
+    : (path) => path;
+}
 
 /** The files in the way of the incoming commits, in the checkout at `root`. */
 export async function readInTheWay(
@@ -73,14 +82,28 @@ export async function readInTheWay(
   const add = (path: string, kind: InTheWay["kind"]) => {
     if (!found.has(path)) found.set(path, kind);
   };
-  const byPath = new Map(incoming.map((i) => [i.path, i]));
+  const key = await keyFor(root);
+  const keysOf = (paths: string[]) => new Set(paths.map(key));
+  const paths = (wanted: (one: Incoming) => boolean) =>
+    incoming.filter(wanted).map((i) => i.path);
+  /** Every incoming path. */
+  const touched = keysOf(paths(() => true));
   /** Every folder an incoming path is in. */
-  const above = new Set(incoming.flatMap((i) => foldersOf(i.path)));
+  const above = keysOf(incoming.flatMap((i) => foldersOf(i.path)));
+  /** Where a file comes, and where anything comes. */
+  const filled = keysOf(paths((i) => i.to === "file"));
+  const placed = keysOf(paths((i) => i.to !== "nothing"));
+  const removed = keysOf(paths((i) => i.to === "nothing"));
+  const inside = (path: string, folders: Set<string>) =>
+    foldersOf(path).some((f) => folders.has(key(f)));
 
-  // A submodule's folder is deleted when something else takes its place. git
-  // leaves it alone when it is only moved to another commit, or removed.
-  for (const { path, from, to } of incoming) {
-    if (from !== "submodule" || (to !== "file" && !above.has(path))) continue;
+  // A submodule's folder is deleted when something else takes its place, or
+  // that of a folder it is in. git leaves it alone when it is only moved to
+  // another commit, or removed.
+  const replaced = (path: string) =>
+    filled.has(key(path)) || above.has(key(path)) || inside(path, placed);
+  for (const { path, from } of incoming) {
+    if (from !== "submodule" || !replaced(path)) continue;
     const folder = await at(`${root}/${path}`);
     if (!folder?.isDirectory) continue;
     for await (const _ of Deno.readDir(`${root}/${path}`)) {
@@ -92,41 +115,19 @@ export async function readInTheWay(
   // Not only the same path: git drops a new staged file when its folder
   // becomes a file.
   for (const { path, kind, staged, submodule } of files) {
-    const own = byPath.get(path);
-    if (submodule && !staged && own?.from === "submodule") continue;
+    if (submodule && !staged && !replaced(path)) continue;
     if (
-      own || above.has(path) || foldersOf(path).some((f) => byPath.has(f))
+      touched.has(key(path)) || above.has(key(path)) || inside(path, touched)
     ) add(path, submodule ? "submodule" : kind);
   }
 
   // What is on the disk where something new comes: git's list of uncommitted
   // files doesn't have the ignored ones.
-  const removed = new Set(
-    incoming.filter((i) => i.to === "nothing").map((i) => i.path),
-  );
-  const uncommitted = new Set(files.map((f) => f.path));
+  const uncommitted = new Map(files.map((f) => [key(f.path), f.path]));
   /** Add what is on the disk at a path, under the name git has for it. */
-  const addAt = async (path: string, there: Deno.FileInfo) => {
-    if (uncommitted.has(path)) return add(path, "untracked");
-    const lower = path.toLowerCase();
-    for (const name of uncommitted) {
-      if (
-        name.toLowerCase() === lower && same(there, await at(`${root}/${name}`))
-      ) return add(name, "untracked");
-    }
-    add(path, "ignored");
-  };
-  /** Whether what is there is a tracked file that these commits remove. */
-  const goes = async (path: string, there: Deno.FileInfo) => {
-    if (removed.has(path)) return true;
-    // On a disk that ignores letter case, a file under its old name.
-    const lower = path.toLowerCase();
-    for (const old of removed) {
-      if (
-        old.toLowerCase() === lower && same(there, await at(`${root}/${old}`))
-      ) return true;
-    }
-    return false;
+  const addAt = (path: string) => {
+    const name = uncommitted.get(key(path));
+    add(name ?? path, name === undefined ? "ignored" : "untracked");
   };
   const folders = new Map<string, "folder" | "nothing" | "file">();
   for (const { path, from } of incoming) {
@@ -141,9 +142,8 @@ export async function readInTheWay(
           : there.isDirectory
           ? "folder"
           : "file";
-        if (what === "file" && !await goes(folder, there!)) {
-          await addAt(folder, there!);
-        }
+        // Unless it is a tracked file that these commits remove.
+        if (what === "file" && !removed.has(key(folder))) addAt(folder);
         folders.set(folder, what);
       }
       if (what !== "folder") {
@@ -155,20 +155,29 @@ export async function readInTheWay(
     const there = await at(`${root}/${path}`);
     if (there === null) continue;
     if (!there.isDirectory) {
-      if (!await goes(path, there)) await addAt(path, there);
+      if (!removed.has(key(path))) addAt(path);
       continue;
     }
+    // As the disk spells it, which git's own list goes by.
+    const real = (await Deno.realPath(`${root}/${path}`))
+      .slice((await Deno.realPath(root)).length + 1);
     const others = await git(
       "ls-files",
       "--others",
       "-z",
       "--",
-      `:(literal)${path}`,
+      `:(literal,icase)${real}`,
     );
     if (!worked(others)) return { problem: reasonOf(others) };
     for (const other of others.stdout.split("\0")) {
       const name = other.replace(/\/$/, "");
-      if (name) add(name, uncommitted.has(name) ? "untracked" : "ignored");
+      // On another disk, a folder that differs in letter case is another one.
+      if (
+        !name || !inside(name, new Set([key(path)])) && key(name) !== key(path)
+      ) {
+        continue;
+      }
+      addAt(name);
     }
   }
   return [...found].map(([path, kind]) => ({ path, kind }));

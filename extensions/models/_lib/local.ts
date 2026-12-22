@@ -14,6 +14,8 @@ export interface Uncommitted {
   /** It is in the index already. */
   staged: boolean;
   submodule: boolean;
+  /** It has conflicts nobody resolved, with or without a merge under way. */
+  unmerged: boolean;
   /** git's whole line about it. */
   record: string;
 }
@@ -45,6 +47,7 @@ function parseStatus(output: string): Local {
         kind: state.includes("D") ? "deleted" : "changed",
         staged: state[0] !== ".",
         submodule: submodule.startsWith("S"),
+        unmerged: fields[0] === "u",
         record,
       });
     } else if (fields[0] === "?") {
@@ -54,6 +57,7 @@ function parseStatus(output: string): Local {
         kind: "untracked",
         staged: false,
         submodule: false,
+        unmerged: false,
         record,
       });
     }

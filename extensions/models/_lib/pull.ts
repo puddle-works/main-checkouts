@@ -44,7 +44,8 @@ async function changedSince(
   // the ones that git ignores.
   for (const { path, from } of incoming) {
     if (from !== "nothing" || changed.has(path)) continue;
-    if ((await at(`${root}/${path}`))?.isFile) changed.add(path);
+    const there = await at(`${root}/${path}`);
+    if (there !== null && !there.isDirectory) changed.add(path);
   }
   return [...changed].sort();
 }

@@ -85,6 +85,10 @@ export async function judge(
         : `it has ${ahead} commit${ahead === 1 ? "" : "s"} of its own`,
     );
   }
+  // git refuses every pull then, whatever it is of.
+  if (local.files.some((f) => f.unmerged)) {
+    return as("blocked", "it has unresolved conflicts");
+  }
   const incoming = await readIncoming(head, origin.sha, git);
   if ("problem" in incoming) return unread(incoming.problem);
   const inTheWay = await readInTheWay(path, incoming, local.files, git);

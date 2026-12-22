@@ -34,7 +34,7 @@ When there is nothing to pull anywhere, the answer is "Both main checkouts are u
 |---|---|
 | It isn't on origin's default branch, or on no branch | The pull would be of another branch. |
 | It has commits of its own, or has diverged | That takes a merge or a rebase, which is yours to do. |
-| A merge, rebase, am, cherry-pick or revert is under way | You are in the middle of something. |
+| A merge, rebase, am, cherry-pick or revert is under way, or files have unresolved conflicts | You are in the middle of something. |
 | The incoming commits touch a file you changed, deleted, staged or never committed, ignored files too | The file would be overwritten or lost. Up to 20 are named. |
 | It isn't there, isn't the top of a git checkout, or its origin can't be read | There is nothing sure to say of it. The others are still answered. |
 
@@ -94,6 +94,7 @@ swamp data query 'behavior("main-checkouts-model") && name == "result"' --select
 - A file marked assume-unchanged or skip-worktree isn't seen in the report. The pull then stops with git's reason.
 - A change another program makes in the moment between the last look and the pull is left to git's own checks.
 - In a shallow clone the counts may be wrong, and a pull may be refused.
+- On a disk that ignores letter case, as on a Mac, git doesn't see É and é as one name. When incoming commits change only that, a checkout can be reported as safe and git then refuses the pull. Nothing is changed.
 - A path with a comma in it can't be listed.
 - A wrong `checkouts` setting fails the run. By phrase, puddlerouter then hands the question to Claude.
 - Results hold file names and paths. They stay in swamp's data, which goes wherever you keep that.

@@ -21,7 +21,7 @@
 import { z } from "npm:zod@4";
 import { answerOf } from "./_lib/answer.ts";
 import { type Entry, EntrySchema } from "./_lib/entry.ts";
-import { type Exec, exec } from "./_lib/exec.ts";
+import { type Exec, exec, reasonOf } from "./_lib/exec.ts";
 import { pull } from "./_lib/pull.ts";
 import { readAll } from "./_lib/read.ts";
 
@@ -76,6 +76,15 @@ export async function status(
   return await readAll(settings.checkouts, STATUS_MS, using);
 }
 
+/** What is said when a pull broke off: what it left isn't known. */
+const brokeOff = (entry: Entry, error: unknown): Entry => ({
+  ...entry,
+  state: "failed",
+  reason: `The pull broke off, so look at this checkout yourself: ${
+    reasonOf({ code: 1, stdout: "", stderr: `${error}`, failure: null })
+  }`,
+});
+
 /** Fetch and report on every checkout, and with apply pull the ones that are safe to. */
 export async function run(
   args: RunArgs,
@@ -87,7 +96,11 @@ export async function run(
   const after: Entry[] = [];
   for (const entry of entries) {
     after.push(
-      entry.state === "can-pull" ? await pull(entry, RUN_MS, using) : entry,
+      entry.state === "can-pull"
+        ? await pull(entry, RUN_MS, using).catch((error) =>
+          brokeOff(entry, error)
+        )
+        : entry,
     );
   }
   return after;
