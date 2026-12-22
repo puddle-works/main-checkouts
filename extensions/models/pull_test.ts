@@ -110,73 +110,114 @@ Clean.`,
   });
 });
 
-/**
- * Files that are in the way. `loses` are the ones git itself would go ahead
- * with and lose or bring back; it refuses the others.
- */
-const IN_THE_WAY: Array<{
-  name: string;
+/** A file that is in the way, and what the incoming commits have there. */
+interface InTheWayCase {
   theirs: Record<string, string | null>;
   mine: (world: World) => Promise<unknown>;
   says: string[];
+  /** git itself would go ahead and lose it or bring it back. It refuses the others. */
   loses?: true;
-  first?: Record<string, string>;
-}> = [
-  {
-    name: "AC4: in the way: a changed file",
+}
+
+/** Check that the file is named and stays as it is, and what git itself would do. */
+async function isInTheWay({ theirs, mine, says, loses }: InTheWayCase) {
+  await inWorld(async (world) => {
+    // Here a file comes instead of the folder.
+    if ("docs" in theirs) await put(world.other, { "docs": null });
+    await upstream(world, theirs);
+    await mine(world);
+    const { checkout } = world;
+    const files = await filesOf(checkout, worktree);
+    const state = await git(checkout, "status", "--porcelain", "--ignored");
+    const head = await headOf(checkout);
+    for (
+      const entries of [
+        await status({ checkouts: checkout }),
+        await pull(checkout),
+      ]
+    ) {
+      assertEquals(entries[0].state, "blocked");
+      assertEquals(
+        entries[0].inTheWay.map((f) => `${f.path} (${f.kind})`),
+        says,
+      );
+      for (const line of says) {
+        assert(answerOf(entries).includes(`\n- ${line}\n`), line);
+      }
+    }
+    assertEquals(await headOf(checkout), head);
+    assertEquals(await filesOf(checkout, worktree), files);
+    assertEquals(
+      await git(checkout, "status", "--porcelain", "--ignored"),
+      state,
+    );
+    // git itself refuses, or would have lost something.
+    assertEquals(await byHand(checkout), loses === true);
+  });
+}
+
+Deno.test("AC4: in the way: a changed file", () =>
+  isInTheWay({
     theirs: { "a.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "a.txt": "mine\n" }),
     says: ["a.txt (changed)"],
-  },
-  {
-    name: "AC4: in the way: a staged file",
+  }));
+
+Deno.test("AC4: in the way: a staged file", () =>
+  isInTheWay({
     theirs: { "a.txt": "theirs\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "a.txt": "mine\n" });
       await git(checkout, "add", "a.txt");
     },
     says: ["a.txt (changed)"],
-  },
-  {
-    name: "AC4: in the way: a deleted file, which git would bring back",
+  }));
+
+Deno.test("AC4: in the way: a deleted file, which git would bring back", () =>
+  isInTheWay({
     theirs: { "a.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "a.txt": null }),
     says: ["a.txt (deleted)"],
     loses: true,
-  },
-  {
-    name: "AC4: in the way: an untracked file",
+  }));
+
+Deno.test("AC4: in the way: an untracked file", () =>
+  isInTheWay({
     theirs: { "n.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n.txt": "mine\n" }),
     says: ["n.txt (untracked)"],
-  },
-  {
-    name: "AC4: in the way: an ignored file",
+  }));
+
+Deno.test("AC4: in the way: an ignored file", () =>
+  isInTheWay({
     theirs: { "n.ign": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n.ign": "mine\n" }),
     says: ["n.ign (ignored)"],
-  },
-  {
-    name: "AC4: in the way: an untracked file where a folder must come",
+  }));
+
+Deno.test("AC4: in the way: an untracked file where a folder must come", () =>
+  isInTheWay({
     theirs: { "n/x.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n": "mine\n" }),
     says: ["n (untracked)"],
-  },
-  {
-    name: "AC4: in the way: an ignored file where a folder must come",
+  }));
+
+Deno.test("AC4: in the way: an ignored file where a folder must come", () =>
+  isInTheWay({
     theirs: { "n.ign/x.txt": "theirs\n" },
     mine: ({ checkout }) => put(checkout, { "n.ign": "mine\n" }),
     says: ["n.ign (ignored)"],
-  },
-  {
-    name: "AC4: in the way: an untracked link where a folder must come",
+  }));
+
+Deno.test("AC4: in the way: an untracked link where a folder must come", () =>
+  isInTheWay({
     theirs: { "n/x.txt": "theirs\n" },
     mine: ({ checkout }) => Deno.symlink("docs", `${checkout}/n`),
     says: ["n (untracked)"],
-  },
-  {
-    name:
-      "AC4: in the way: a staged, an untracked and an ignored file in a folder that becomes a file",
+  }));
+
+Deno.test("AC4: in the way: a staged, an untracked and an ignored file in a folder that becomes a file", () =>
+  isInTheWay({
     theirs: { "docs": "a file\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "docs/s.txt": "s\n" });
@@ -188,10 +229,10 @@ const IN_THE_WAY: Array<{
       "docs/u.txt (untracked)",
       "docs/i.ign (ignored)",
     ],
-  },
-  {
-    name:
-      "AC4: in the way: only a staged file in a folder that becomes a file, which git would drop",
+  }));
+
+Deno.test("AC4: in the way: only a staged file in a folder that becomes a file, which git would drop", () =>
+  isInTheWay({
     theirs: { "docs": "a file\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "docs/s.txt": "s\n" });
@@ -199,10 +240,10 @@ const IN_THE_WAY: Array<{
     },
     says: ["docs/s.txt (changed)"],
     loses: true,
-  },
-  {
-    name:
-      "AC4: in the way: a file staged and then deleted where a folder must come, which git would drop",
+  }));
+
+Deno.test("AC4: in the way: a file staged and then deleted where a folder must come, which git would drop", () =>
+  isInTheWay({
     theirs: { "n/x.txt": "theirs\n" },
     mine: async ({ checkout }) => {
       await put(checkout, { "n": "mine\n" });
@@ -211,45 +252,7 @@ const IN_THE_WAY: Array<{
     },
     says: ["n (deleted)"],
     loses: true,
-  },
-];
-for (const { name, theirs, mine, says, loses } of IN_THE_WAY) {
-  Deno.test(name, async () => {
-    await inWorld(async (world) => {
-      // Here a file comes instead of the folder.
-      if ("docs" in theirs) await put(world.other, { "docs": null });
-      await upstream(world, theirs);
-      await mine(world);
-      const { checkout } = world;
-      const files = await filesOf(checkout, worktree);
-      const state = await git(checkout, "status", "--porcelain", "--ignored");
-      const head = await headOf(checkout);
-      for (
-        const entries of [
-          await status({ checkouts: checkout }),
-          await pull(checkout),
-        ]
-      ) {
-        assertEquals(entries[0].state, "blocked");
-        assertEquals(
-          entries[0].inTheWay.map((f) => `${f.path} (${f.kind})`),
-          says,
-        );
-        for (const line of says) {
-          assert(answerOf(entries).includes(`\n- ${line}\n`), line);
-        }
-      }
-      assertEquals(await headOf(checkout), head);
-      assertEquals(await filesOf(checkout, worktree), files);
-      assertEquals(
-        await git(checkout, "status", "--porcelain", "--ignored"),
-        state,
-      );
-      // git itself refuses, or would have lost something.
-      assertEquals(await byHand(checkout), loses === true);
-    });
-  });
-}
+  }));
 
 /** Give a world's origin a submodule, and check it out. */
 async function withSubmodule(world: World, sub = "sub"): Promise<string> {
