@@ -1,0 +1,64 @@
+{
+  "criteria": [
+    {
+      "id": "AC1",
+      "tests": [
+        "AC1: each checkout with its branch, cleanliness, counts and whether it can be pulled",
+        "AC1: neither status, nor run without apply, changes more than the record of origin",
+        "AC2: the phrases reach only the method that can't pull"
+      ]
+    },
+    {
+      "id": "AC2",
+      "tests": [
+        "AC2: both agreed phrases, with and without closing punctuation, in any letter case",
+        "AC2: the phrases reach only the method that can't pull"
+      ]
+    },
+    {
+      "id": "AC3",
+      "tests": [
+        "AC3: apply pulls only the safe ones, gives each new SHA and leaves every uncommitted file as it was",
+        "a submodule that is moved or removed isn't in the way, and its files stay",
+        "a pull that throws is said to have failed, and the others are still pulled and stored"
+      ]
+    },
+    {
+      "id": "AC4",
+      "tests": [
+        "AC4: in the way: a changed file",
+        "AC4: in the way: a staged file",
+        "AC4: in the way: a deleted file, which git would bring back",
+        "AC4: in the way: an untracked file",
+        "AC4: in the way: an ignored file",
+        "AC4: in the way: an untracked file where a folder must come",
+        "AC4: in the way: an ignored file where a folder must come",
+        "AC4: in the way: an untracked link where a folder must come",
+        "AC4: in the way: a staged, an untracked and an ignored file in a folder that becomes a file",
+        "AC4: in the way: only a staged file in a folder that becomes a file, which git would drop",
+        "AC4: in the way: a file staged and then deleted where a folder must come, which git would drop",
+        "AC4: a submodule that becomes a file is in the way, as git would delete its folder",
+        "AC4: a submodule in a folder that becomes a file is in the way, as git would delete the folder",
+        "AC4: a repository of its own in a folder that becomes a file is in the way",
+        "AC4: a folder that becomes a file in another letter case, on a disk that ignores case",
+        "AC4: a submodule that becomes a file in another letter case, on a disk that ignores case",
+        "AC4: a file that comes beside a folder of its name in another letter case, on a disk that ignores case",
+        "AC4: files left in conflict with no merge under way",
+        "AC4: a submodule with another commit staged is in the way when it is moved",
+        "AC4: an untracked file that differs only in letter case is named as it is on the disk",
+        "AC4: another branch, level with origin's: said why, and not changed with apply",
+        "AC4: no branch: said why, and not changed with apply",
+        "AC4: diverged: said why, and not changed with apply",
+        "AC4: ahead: said why, and not changed with apply"
+      ]
+    },
+    {
+      "id": "AC5",
+      "tests": [
+        "AC5: every one up to date, for two, one and three, whatever is uncommitted",
+        "only two checkouts that are both up to date leave the words to the recipe",
+        "the recipe shows the answer's text, and the agreed answer when there is none"
+      ]
+    }
+  ]
+}

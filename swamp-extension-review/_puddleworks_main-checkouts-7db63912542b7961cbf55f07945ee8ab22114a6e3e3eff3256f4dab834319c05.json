@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/main-checkouts",
+  "version": "2026.12.22.1",
+  "reviewedAt": "2026-12-22T17:22:19Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Carried from round 2: no secret setting; git uses the existing login; git's reason is scrubbed. C5 stays, low: a login in a mistyped address that git can't use."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Carried from round 2: info on entry and completion, with placeholders; only apply and counts are logged."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "D2 is fixed: a failed case-only rename that changed nothing says so, and one that stopped part-way with new content still names the file. Left, low: two rare part-way pulls said to have changed nothing (E1). A failure of the new git ls-files call gives a reason, not a pull."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "84 of 84 pass on a Mac, and 36 of 36 pull tests with Apple's git 2.54.0. The new tests for D1 and D2 fail with round 2's inway.ts, pull.ts and entry.ts. 22 pull tests pass on a case-sensitive disk image, where 3 more are skipped."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Carried from round 2: a pull that throws is one failed entry and the next checkouts are still pulled."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "na",
+      "note": "No HTTP calls. The new reading of git ls-files --stage was tried with tabs, newlines and pattern characters in names."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Carried from round 2: the process group is stopped at the limit; no temporary files outside the tests. The new git call runs under the same limit."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "The changed lines hold no home path, owner name, email or real address. The rest carried from round 2."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "The kind of a file in the way gains the value tracked, which the code writes; the enum stays strict. The rest carried from round 2: plain z.object throughout."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Carried from round 2: result is infinite, 20 versions, as README says."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Carried from round 2: not a CRUD resource; status reports, run can pull."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "D1 is fixed: tried with a submodule in a folder, a submodule itself, and skip-worktree and assume-unchanged edits; all are blocked and kept. Ordinary folder, file and submodule changes are still pulled. Left, low, only where origin tracks names a Mac can't keep apart: a clean file deleted (E2) and a pull blocked without need (E3)."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Carried from round 2: both methods write the same schema to the one instance, result."
+    },
+    {
+      "id": "data-access",
+      "verdict": "na",
+      "note": "Carried from round 2: no stored data is read back."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "na",
+      "note": "Carried from round 2: first version."
+    }
+  ]
+}
